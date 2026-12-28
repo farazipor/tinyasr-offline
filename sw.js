@@ -54,6 +54,20 @@ self.addEventListener("fetch", ev => {
 
   ev.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    // The page itself is network-first so updates arrive; the cached copy is
+    // only the offline fallback. Engine and models stay cache-first.
+    const isPage = sameOrigin && (r.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html"));
+    if (isPage) {
+      try {
+        const fresh = await fetch(r);
+        if (fresh.ok) ev.waitUntil(cache.put(r, fresh.clone()).catch(() => {}));
+        return withIsolation(fresh);
+      } catch {
+        const cachedPage = await cache.match(r, { ignoreSearch: true }) || await cache.match("./index.html");
+        if (cachedPage) return withIsolation(cachedPage);
+        throw new Error("offline and no cached page");
+      }
+    }
     const cached = isModel
       ? await matchModel(cache, url)
       : await cache.match(r, { ignoreSearch: true });
