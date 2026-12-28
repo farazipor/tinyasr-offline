@@ -57,6 +57,7 @@ progress { width: 160px; height: 8px; vertical-align: middle; }
     <button id="clear" disabled>Clear</button>
     <button id="save" hidden>Save audio</button>
     <button id="savemodel" disabled>⬇ ذخیره مدل فارسی در گوشی</button>
+    <button id="exportmodel">💾 دانلود فایل مدل در Files</button>
     <label class="file" id="modelbtn">📂 لود مدل از Files…<input type="file" id="modelfile" accept=".tzf,.gz,application/gzip,application/octet-stream"></label>
   </div>
   <div id="dl" hidden></div>
@@ -738,6 +739,35 @@ $("savemodel").onclick = async () => {
   status(!res.ok ? "دانلود یا لود مدل کامل نشد؛ اینترنت را بررسی کن و دوباره دکمه ذخیره را بزن."
     : res.stored ? "مدل فارسی در گوشی ذخیره شد ✓ دفعه بعد، حتی بدون اینترنت، از همان‌جا لود می‌شود."
     : "مدل لود شد ولی مرورگر اجازه ذخیره‌اش را نداد (ممکن است حافظه گوشی پر باشد)؛ فضا آزاد کن و دوباره دکمه ذخیره را بزن.");
+};
+$("exportmodel").onclick = async () => {
+  // Save the Persian model as a real file (Files/Downloads) as a backup:
+  // from the on-device cache when stored, otherwise straight from upstream.
+  const btn = $("exportmodel"); btn.disabled = true;
+  try {
+    await askPersistentStorage();
+    let blob = null, name = "fa.tzf.gz";
+    try {
+      const cache = await caches.open(MODEL_CACHE);
+      const hit = await cache.match(BASE + "fa.tzf.gz") || await cache.match(BASE + "fa.tzf");
+      if (hit) { blob = await hit.blob(); if (!hit.url.endsWith(".gz")) name = "fa.tzf"; }
+    } catch {}
+    if (!blob) {
+      status("در حال دانلود فایل مدل فارسی…");
+      const r = await fetchModelFile(BASE + "fa.tzf");
+      if (!r.ok) throw new Error(r.status);
+      blob = await r.blob();
+      if (!r.url.endsWith(".gz")) name = "fa.tzf";
+      storeModelBytes("fa.tzf", await blob.arrayBuffer());
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    status("فایل مدل برای ذخیره در Files آماده شد؛ در پوشه Downloads پیداش می‌کنی.");
+  } catch (err) {
+    status("دانلود فایل مدل نشد: " + esc(err.message) + " — دوباره تلاش کن.");
+  } finally { btn.disabled = false; }
 };
 $("modelfile").onchange = async () => {
   const f = $("modelfile").files[0];
