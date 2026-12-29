@@ -7,7 +7,7 @@ const CACHE = "tinyasr-offline-v1";
 self.addEventListener("install", ev => {
   ev.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(["./", "./index.html", "./manifest.webmanifest"]))
+      .then(c => c.addAll(["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"]))
       .catch(() => {})
       .then(() => self.skipWaiting())
   );
